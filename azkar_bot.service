@@ -1,0 +1,15 @@
+[Unit]
+Description=Azkar Telegram Bot
+After=network.target
+
+[Service]
+Type=simple
+User=YOUR_LINUX_USERNAME
+WorkingDirectory=/home/YOUR_LINUX_USERNAME/azkar_bot
+EnvironmentFile=/home/YOUR_LINUX_USERNAME/azkar_bot/.env
+ExecStart=/usr/bin/python3 bot.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
