@@ -6,6 +6,11 @@ Automatically sends **Azkar Sabah** and **Azkar Masa** images to your Telegram g
 |-------|-------|-----------|
 | 🌅 أذكار الصباح | Azkar Sabah | **05:00 AM** |
 | 🌙 أذكار المساء | Azkar Masa  | **05:30 PM** |
+| 😴 أذكار النوم | Azkar Sleep | **10:15 PM** |
+| 📖 سورة الملك | Surat Al Mulk | **10:00 PM** |
+| 📿 ورد القرآن | Quran Wird Reminder | **01:30 PM** |
+| 🌸 سنن الجمعة | Sunan Al-Jumuaa (Thursdays) | **09:00 PM** |
+| 🌟 سورة الكهف | Surat Al-Kahf (Fridays) | **09:00 AM** |
 
 ---
 

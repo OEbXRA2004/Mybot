@@ -2,7 +2,8 @@
 """
 📿 Azkar Telegram Bot
 Sends Azkar Sabah, Azkar Masa, Azkar Sleep, Surat Al Mulk,
-a daily Quran wird reminder, and a Friday Surat Al-Kahf reminder
+a daily Quran wird reminder, a Thursday-night Sunan Al-Jumuaa
+reminder, and a Friday-morning Surat Al-Kahf reminder
 (Algeria Time). Supports multiple groups.
 """
 
@@ -12,6 +13,7 @@ import os
 from datetime import time
 
 import pytz
+from telegram import InputMediaPhoto
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
 
 asyncio.set_event_loop(asyncio.new_event_loop())
@@ -33,10 +35,21 @@ GROUP_IDS = [
 ALGERIA_TZ  = pytz.timezone("Africa/Algiers")
 BASE_DIR    = os.path.dirname(__file__)
 
-SABAH_IMAGE = os.path.join(BASE_DIR, "azkar_sabah.jpg")
-MASA_IMAGE  = os.path.join(BASE_DIR, "azkar_masa.jpg")
-MULK_IMAGE  = os.path.join(BASE_DIR, "surat_mulk.jpg")
-SLEEP_IMAGE = os.path.join(BASE_DIR, "azkar_sleep.jpg")
+SABAH_IMAGE  = os.path.join(BASE_DIR, "azkar_sabah.jpg")
+MASA_IMAGE   = os.path.join(BASE_DIR, "azkar_masa.jpg")
+MULK_IMAGE   = os.path.join(BASE_DIR, "surat_mulk.jpg")
+SLEEP_IMAGE  = os.path.join(BASE_DIR, "azkar_sleep.jpg")
+JUMUAA_IMAGE = os.path.join(BASE_DIR, "Jumuaa.jpg")
+
+# ── Surat Al-Kahf images (sent as an album every Friday) ─────
+KAHF_IMAGES = [
+    os.path.join(BASE_DIR, "Surat_kahf_1.jpg"),
+    os.path.join(BASE_DIR, "Surat_kahf_2.jpg"),
+    os.path.join(BASE_DIR, "Surat_kahf_3_.jpg"),
+    os.path.join(BASE_DIR, "Surat_kahf_4.jpg"),
+    os.path.join(BASE_DIR, "Surat_kahf_5.jpg"),
+    os.path.join(BASE_DIR, "Surat_kahf_6.jpg"),
+]
 
 SABAH_CAPTION = (
     "🌅 *أذكار الصباح*\n\n"
@@ -72,9 +85,15 @@ QURAN_WIRD_TEXT = (
 )
 
 KAHF_CAPTION = (
-    "🌟 *تذكير يوم الجمعة*\n\n"
+    "🌟 *سورة الكهف*\n\n"
     "لا تنسوا قراءة سورة الكهف اليوم، ففيها نور لكم بين الجمعتين بإذن الله 🤍\n\n"
     "جمعة مباركة 📖"
+)
+
+JUMUAA_CAPTION = (
+    "🌸 *سُنن يوم الجمعة*\n\n"
+    "يوم الجمعة على الأبواب، فلنحيي سننه من اغتسال وتطيب وتبكير ودعاء 🤍\n\n"
+    "جمعة مباركة مقدمًا 📖"
 )
 
 logging.basicConfig(
@@ -104,6 +123,30 @@ async def broadcast(context: ContextTypes.DEFAULT_TYPE, image_path: str, caption
                 caption=caption,
                 parse_mode="Markdown",
             )
+            logger.info(f"   ✅ Sent {label} → {chat_id}")
+        except Exception as e:
+            logger.error(f"   ❌ Failed to send {label} → {chat_id}: {e}")
+
+
+async def broadcast_album(context: ContextTypes.DEFAULT_TYPE, image_paths: list, caption: str, label: str) -> None:
+    """Send a group of images (album) to every group in GROUP_IDS."""
+    logger.info(f"📤 Broadcasting {label} to {len(GROUP_IDS)} group(s) …")
+    images_bytes = []
+    for path in image_paths:
+        with open(path, "rb") as photo_file:
+            images_bytes.append(photo_file.read())
+
+    for chat_id in GROUP_IDS:
+        try:
+            media_group = [
+                InputMediaPhoto(
+                    media=img_bytes,
+                    caption=caption if i == 0 else None,
+                    parse_mode="Markdown" if i == 0 else None,
+                )
+                for i, img_bytes in enumerate(images_bytes)
+            ]
+            await context.bot.send_media_group(chat_id=chat_id, media=media_group)
             logger.info(f"   ✅ Sent {label} → {chat_id}")
         except Exception as e:
             logger.error(f"   ❌ Failed to send {label} → {chat_id}: {e}")
@@ -142,7 +185,10 @@ async def send_quran_wird(context: ContextTypes.DEFAULT_TYPE) -> None:
     await broadcast_text(context, QURAN_WIRD_TEXT, "Quran Wird Reminder")
 
 async def send_kahf_reminder(context: ContextTypes.DEFAULT_TYPE) -> None:
-    await broadcast_text(context, KAHF_CAPTION, "Surat Al-Kahf Friday Reminder")
+    await broadcast_album(context, KAHF_IMAGES, KAHF_CAPTION, "Surat Al-Kahf Friday Reminder")
+
+async def send_jumuaa_sunan(context: ContextTypes.DEFAULT_TYPE) -> None:
+    await broadcast(context, JUMUAA_IMAGE, JUMUAA_CAPTION, "Sunan Al-Jumuaa Thursday Reminder")
 
 
 # ── Manual commands ───────────────────────────────────────────────────────────
@@ -155,7 +201,8 @@ async def cmd_start(update, context: ContextTypes.DEFAULT_TYPE) -> None:
         "😴 أذكار النوم    ← *10:15 مساءً*\n"
         "📖 سورة الملك     ← *10:00 ليلاً*\n"
         "📿 تذكير ورد القرآن ← *01:30 ظهراً*\n"
-        "🌟 سورة الكهف (الجمعة) ← *11:00 صباحاً*\n\n"
+        "🌸 سُنن الجمعة (الخميس) ← *09:00 مساءً*\n"
+        "🌟 سورة الكهف (الجمعة) ← *09:00 صباحاً*\n\n"
         f"📡 عدد المجموعات: *{len(GROUP_IDS)}*\n"
         "التوقيت: الجزائر 🇩🇿",
         parse_mode="Markdown",
@@ -184,6 +231,10 @@ async def cmd_wird(update, context: ContextTypes.DEFAULT_TYPE) -> None:
 async def cmd_kahf(update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Admin: /kahf — send Surat Al-Kahf reminder now"""
     await send_kahf_reminder(context)
+
+async def cmd_jumuaa(update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Admin: /jumuaa — send Sunan Al-Jumuaa reminder now"""
+    await send_jumuaa_sunan(context)
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────
@@ -227,9 +278,16 @@ def main() -> None:
     # Friday only — days: Mon=0 ... Sun=6, so Friday = 4
     app.job_queue.run_daily(
         send_kahf_reminder,
-        time=time(hour=11, minute=0, tzinfo=ALGERIA_TZ),
+        time=time(hour=9, minute=0, tzinfo=ALGERIA_TZ),
         days=(4,),
         name="kahf_friday",
+    )
+    # Thursday only — days: Mon=0 ... Sun=6, so Thursday = 3
+    app.job_queue.run_daily(
+        send_jumuaa_sunan,
+        time=time(hour=21, minute=0, tzinfo=ALGERIA_TZ),
+        days=(3,),
+        name="jumuaa_sunan_thursday",
     )
 
     # ── Commands ────────────────────────────────────────────────
@@ -240,6 +298,7 @@ def main() -> None:
     app.add_handler(CommandHandler("sleep", cmd_sleep))
     app.add_handler(CommandHandler("wird",  cmd_wird))
     app.add_handler(CommandHandler("kahf",  cmd_kahf))
+    app.add_handler(CommandHandler("jumuaa", cmd_jumuaa))
 
     logger.info("🤖 Azkar Bot is running …")
     logger.info("   🌅 Azkar Sabah        → 05:00 AM Algeria Time")
@@ -247,7 +306,8 @@ def main() -> None:
     logger.info("   📖 Surat Al Mulk      → 10:00 PM Algeria Time")
     logger.info("   😴 Azkar Sleep        → 10:15 PM Algeria Time")
     logger.info("   📿 Quran Wird Reminder→ 01:30 PM Algeria Time")
-    logger.info("   🌟 Surat Al-Kahf      → 11:00 AM (Fridays) Algeria Time")
+    logger.info("   🌸 Sunan Al-Jumuaa    → 09:00 PM (Thursdays) Algeria Time")
+    logger.info("   🌟 Surat Al-Kahf      → 09:00 AM (Fridays) Algeria Time")
     logger.info("   📡 Groups             → %d group(s)", len(GROUP_IDS))
 
     app.run_polling(drop_pending_updates=True)
