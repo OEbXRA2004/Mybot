@@ -275,18 +275,19 @@ def main() -> None:
         time=time(hour=13, minute=30, tzinfo=ALGERIA_TZ),
         name="quran_wird_daily",
     )
-    # Friday only — days: Mon=0 ... Sun=6, so Friday = 4
+    # Friday only — days: Sun=0, Mon=1, Tue=2, Wed=3, Thu=4, Fri=5, Sat=6
+    # (python-telegram-bot v20+ uses Sunday-based indexing, not Monday-based)
     app.job_queue.run_daily(
         send_kahf_reminder,
         time=time(hour=9, minute=0, tzinfo=ALGERIA_TZ),
-        days=(4,),
+        days=(5,),
         name="kahf_friday",
     )
-    # Thursday only — days: Mon=0 ... Sun=6, so Thursday = 3
+    # Thursday only
     app.job_queue.run_daily(
         send_jumuaa_sunan,
         time=time(hour=21, minute=0, tzinfo=ALGERIA_TZ),
-        days=(3,),
+        days=(4,),
         name="jumuaa_sunan_thursday",
     )
 
